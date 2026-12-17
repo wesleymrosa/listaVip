@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import toast from 'react-hot-toast';
 
-const API_URL = "http://localhost:8080/api";
+import { API_URL, apiFetch } from "./api";
 
 function Home() {
   const [eventos, setEventos] = useState([]);
@@ -15,12 +15,12 @@ function Home() {
   const [editingEventoForm, setEditingEventoForm] = useState({ nome: '', local: '', data: '', horario: '' });
 
   useEffect(() => {
-    fetch(`${API_URL}/eventos`)
+    apiFetch(`${API_URL}/eventos`)
       .then(res => res.json())
       .then(data => {
         if (Array.isArray(data)) setEventos(data);
       })
-      .catch(err => console.error("Erro ao buscar eventos", err));
+      .catch(err => toast.error(`Erro ao buscar eventos: ${err.message}`));
   }, []);
 
   const handleStartEditEvento = (e, ev) => {
@@ -34,7 +34,7 @@ function Home() {
     e.preventDefault();
     e.stopPropagation();
     
-    fetch(`${API_URL}/eventos/${id}`, {
+    apiFetch(`${API_URL}/eventos/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(editingEventoForm)
@@ -55,7 +55,7 @@ function Home() {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    fetch(`${API_URL}/eventos`, {
+    apiFetch(`${API_URL}/eventos`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(novoEvento)
@@ -67,7 +67,7 @@ function Home() {
          return res.json();
       })
       .then(data => {
-        setEventos([...eventos, data]);
+        setEventos(prev => [...prev, data]);
         setNovoEvento({ nome: '', local: '', data: '', horario: '' });
         toast.success("Evento Agendado com Sucesso! 🚀");
       })
@@ -81,7 +81,7 @@ function Home() {
     e.stopPropagation();
     
     if (window.confirm("Atenção! Excluir este evento removerá TODOS os convidados vinculados. Prosseguir?")) {
-      fetch(`${API_URL}/eventos/${id}`, { method: 'DELETE' })
+      apiFetch(`${API_URL}/eventos/${id}`, { method: 'DELETE' })
         .then(async res => {
           if (!res.ok) throw new Error(await res.text());
           setEventos(prev => prev.filter(ev => ev.id !== id));
@@ -122,7 +122,7 @@ function Home() {
                 placeholder="Nome do Evento" 
                 className="glass-input pl-10" 
                 value={novoEvento.nome} 
-                onChange={e => setNovoEvento({...novoEvento, nome: e.target.value})}
+                onChange={e => setNovoEvento(prev => ({ ...prev, nome: e.target.value }))}
                 required 
               />
             </div>
@@ -134,7 +134,7 @@ function Home() {
                 placeholder="Local" 
                 className="glass-input pl-10"
                 value={novoEvento.local} 
-                onChange={e => setNovoEvento({...novoEvento, local: e.target.value})}
+                onChange={e => setNovoEvento(prev => ({ ...prev, local: e.target.value }))}
                 required 
               />
             </div>
@@ -146,7 +146,7 @@ function Home() {
                   type="date" 
                   className="glass-input pl-10 text-gray-200"
                   value={novoEvento.data} 
-                  onChange={e => setNovoEvento({...novoEvento, data: e.target.value})}
+                  onChange={e => setNovoEvento(prev => ({ ...prev, data: e.target.value }))}
                   required 
                 />
               </div>
@@ -156,7 +156,7 @@ function Home() {
                   type="time" 
                   className="glass-input pl-10 text-gray-200"
                   value={novoEvento.horario} 
-                  onChange={e => setNovoEvento({...novoEvento, horario: e.target.value})}
+                  onChange={e => setNovoEvento(prev => ({ ...prev, horario: e.target.value }))}
                   required 
                 />
               </div>
@@ -192,13 +192,13 @@ function Home() {
                       <input 
                         className="w-full bg-black bg-opacity-40 border border-white border-opacity-20 rounded-md px-3 py-2 text-white font-bold focus:outline-none focus:border-cyan-400"
                         value={editingEventoForm.nome}
-                        onChange={e => setEditingEventoForm({...editingEventoForm, nome: e.target.value})}
+                        onChange={e => setEditingEventoForm(prev => ({ ...prev, nome: e.target.value }))}
                         placeholder="Nome"
                       />
                       <input 
                         className="w-full bg-black bg-opacity-40 border border-white border-opacity-20 rounded-md px-3 py-1 text-gray-200 text-sm focus:outline-none focus:border-cyan-400"
                         value={editingEventoForm.local}
-                        onChange={e => setEditingEventoForm({...editingEventoForm, local: e.target.value})}
+                        onChange={e => setEditingEventoForm(prev => ({ ...prev, local: e.target.value }))}
                         placeholder="Local"
                       />
                       <div className="flex gap-2">
@@ -206,13 +206,13 @@ function Home() {
                           type="date"
                           className="w-full bg-black bg-opacity-40 border border-white border-opacity-20 rounded-md px-2 py-1 text-gray-200 text-xs focus:outline-none"
                           value={editingEventoForm.data}
-                          onChange={e => setEditingEventoForm({...editingEventoForm, data: e.target.value})}
+                          onChange={e => setEditingEventoForm(prev => ({ ...prev, data: e.target.value }))}
                         />
                         <input 
                           type="time"
                           className="w-full bg-black bg-opacity-40 border border-white border-opacity-20 rounded-md px-2 py-1 text-gray-200 text-xs focus:outline-none"
                           value={editingEventoForm.horario}
-                          onChange={e => setEditingEventoForm({...editingEventoForm, horario: e.target.value})}
+                          onChange={e => setEditingEventoForm(prev => ({ ...prev, horario: e.target.value }))}
                         />
                       </div>
                       <div className="flex justify-end gap-2 mt-2">

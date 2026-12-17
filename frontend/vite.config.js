@@ -10,5 +10,9 @@ export default defineConfig({
     watch: {
       usePolling: true, // Necessario no Windows WSL / Docker
     }
+  },
+  test: {
+    environment: 'jsdom',
+    setupFiles: './src/setupTests.js',
   }
 })

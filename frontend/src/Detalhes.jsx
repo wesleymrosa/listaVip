@@ -4,9 +4,9 @@ import { ArrowLeft, MapPin, Calendar, Clock, UserCheck, Sparkles, User, IdCard, 
 import { motion } from 'framer-motion';
 import toast from 'react-hot-toast';
 import jsPDF from 'jspdf';
-import 'jspdf-autotable';
+import autoTable from 'jspdf-autotable';
 
-const API_URL = "http://localhost:8080/api";
+import { API_URL, apiFetch } from "./api";
 
 function Detalhes() {
   const { id } = useParams();
@@ -21,17 +21,16 @@ function Detalhes() {
   const [editingVipForm, setEditingVipForm] = useState({ nome: '', rg: '' });
 
   useEffect(() => {
-    fetch(`${API_URL}/eventos/${id}`)
+    apiFetch(`${API_URL}/eventos/${id}`)
       .then(async res => {
         if (!res.ok) throw new Error("Evento não encontrado");
         return res.json();
       })
       .then(json => {
-        setData(json);
+        setData({ ...json, convidados: json.convidados ?? [] });
         setLoading(false);
       })
-      .catch(err => {
-        console.error(err);
+      .catch(() => {
         setLoading(false);
       });
   }, [id]);
@@ -55,7 +54,7 @@ function Detalhes() {
     doc.text(`Data: ${data.evento?.data || "N/A"}`, 14, 40);
     doc.text(`Hora: ${data.evento?.horario || "N/A"}`, 14, 48);
 
-    doc.autoTable({
+    autoTable(doc, {
       startY: 60,
       head: [['#', 'VIP', 'Credencial (RG)']],
       body: data.convidados.map((v, i) => [i + 1, v.nome, v.rg]),
@@ -73,7 +72,7 @@ function Detalhes() {
   };
 
   const handleSaveEdit = (vipId) => {
-    fetch(`${API_URL}/convidados/${vipId}`, {
+    apiFetch(`${API_URL}/convidados/${vipId}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...editingVipForm, evento_id: parseInt(id) })
@@ -87,7 +86,7 @@ function Detalhes() {
       .then(updatedVip => {
         setData(prev => ({
           ...prev,
-          convidados: prev.convidados.map(v => v.id === vipId ? updatedVip : v)
+          convidados: (prev.convidados ?? []).map(v => v.id === vipId ? updatedVip : v)
         }));
         setEditingVipId(null);
         toast.success("VIP atualizado com sucesso!");
@@ -97,12 +96,12 @@ function Detalhes() {
 
   const handleDeleteConvidado = (convidadoId) => {
     if (window.confirm("Deseja realmente remover este VIP da lista?")) {
-      fetch(`${API_URL}/convidados/${convidadoId}`, { method: 'DELETE' })
+      apiFetch(`${API_URL}/convidados/${convidadoId}`, { method: 'DELETE' })
         .then(async res => {
           if (!res.ok) throw new Error(await res.text());
           setData(prev => ({
             ...prev,
-            convidados: prev.convidados.filter(v => v.id !== convidadoId)
+            convidados: (prev.convidados ?? []).filter(v => v.id !== convidadoId)
           }));
           toast.success("VIP removido da lista");
         })
@@ -114,10 +113,9 @@ function Detalhes() {
     e.preventDefault();
     if (!novoConvidado.nome || !novoConvidado.rg) return;
     
-    console.log("[DEBUG] Tentando enviar convidado:", novoConvidado);
     setSavingConvidado(true);
     
-    fetch(`${API_URL}/eventos/${id}/convidados`, {
+    apiFetch(`${API_URL}/eventos/${id}/convidados`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(novoConvidado)
@@ -129,17 +127,15 @@ function Detalhes() {
         return res.json();
       })
       .then(convidadoCriado => {
-        console.log("[DEBUG] Sucesso! Convidado retornado:", convidadoCriado);
         setData(prev => ({
           ...prev,
-          convidados: [...prev.convidados, convidadoCriado]
+          convidados: [...(prev.convidados ?? []), convidadoCriado]
         }));
         setNovoConvidado({ nome: '', rg: '' });
         setSavingConvidado(false);
         toast.success("VIP Adicionado com Sucesso! 💎");
       })
       .catch(err => {
-        console.error("[DEBUG-CRITICAL] Falha Catastrófica ao salvar VIP:", err);
         setSavingConvidado(false);
         toast.error(`Falha: ${err.message}`);
       });
@@ -159,14 +155,15 @@ function Detalhes() {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center font-sans text-center">
         <h2 className="text-3xl text-red-400 font-bold mb-4">Evento não localizado!</h2>
-        <Link to="/" className="text-cyan-300 hover:text-cyan-100 flex items-center gap-2">
-          <ArrowLeft size={20} /> Voltar para o Início
+        <Link to="/dashboard" className="text-cyan-300 hover:text-cyan-100 flex items-center gap-2">
+          <ArrowLeft size={20} /> Voltar para o Painel
         </Link>
       </div>
     );
   }
 
-  const { evento, convidados } = data;
+  const { evento } = data;
+  const convidados = data.convidados ?? [];
 
   return (
     <motion.div 
@@ -223,7 +220,7 @@ function Detalhes() {
                     placeholder="Nome do Convidado" 
                     className="glass-input pl-10" 
                     value={novoConvidado.nome} 
-                    onChange={e => setNovoConvidado({...novoConvidado, nome: e.target.value})}
+                    onChange={e => setNovoConvidado(prev => ({ ...prev, nome: e.target.value }))}
                     disabled={savingConvidado}
                     required 
                   />
@@ -236,7 +233,7 @@ function Detalhes() {
                     placeholder="RG ou CPF" 
                     className="glass-input pl-10 shrink-0 font-mono text-sm tracking-wide" 
                     value={novoConvidado.rg} 
-                    onChange={e => setNovoConvidado({...novoConvidado, rg: e.target.value})}
+                    onChange={e => setNovoConvidado(prev => ({ ...prev, rg: e.target.value }))}
                     disabled={savingConvidado}
                     required 
                   />
@@ -300,14 +297,14 @@ function Detalhes() {
                                 <input 
                                   className="w-full bg-black bg-opacity-40 border border-white border-opacity-20 rounded-md px-3 py-1 text-white focus:outline-none focus:border-cyan-400"
                                   value={editingVipForm.nome}
-                                  onChange={e => setEditingVipForm({...editingVipForm, nome: e.target.value})}
+                                  onChange={e => setEditingVipForm(prev => ({ ...prev, nome: e.target.value }))}
                                 />
                               </td>
                               <td className="p-3">
                                 <input 
                                   className="w-full bg-black bg-opacity-40 border border-white border-opacity-20 rounded-md px-3 py-1 font-mono text-cyan-300 focus:outline-none focus:border-cyan-400"
                                   value={editingVipForm.rg}
-                                  onChange={e => setEditingVipForm({...editingVipForm, rg: e.target.value})}
+                                  onChange={e => setEditingVipForm(prev => ({ ...prev, rg: e.target.value }))}
                                 />
                               </td>
                               <td className="p-3">
