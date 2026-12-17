@@ -34,3 +34,5 @@ go.work.sum
 # Build/dev artifacts
 backend/tmp/
 node_modules/
+
+backend/lista-vip-backend
